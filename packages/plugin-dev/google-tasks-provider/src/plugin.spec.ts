@@ -249,6 +249,17 @@ describe('Google Tasks provider', () => {
       expect(mapping('isDone').toTaskValue('needsAction', ctx)).toBe(false);
     });
 
+    it('pushes the local day of a scheduled time, never a cleared due date', () => {
+      const local3pm = new Date(2026, 11, 24, 15, 0).getTime();
+      expect(mapping('dueWithTime').toIssueValue(local3pm, ctx)).toBe('2026-12-24');
+      expect(mapping('dueWithTime').toIssueValue(undefined, ctx)).toBeNull();
+      // The remote has no time: pulling never sets one.
+      expect(mapping('dueWithTime').toTaskValue('2026-12-24', ctx)).toBeUndefined();
+      // It decides `due` before the dueDay mapping clears it.
+      const order = definition.fieldMappings!.map((m) => m.taskField);
+      expect(order.indexOf('dueWithTime')).toBeLessThan(order.indexOf('dueDay'));
+    });
+
     it('patches only changed fields', async () => {
       const http = createHttp();
       await definition.updateIssue!(
