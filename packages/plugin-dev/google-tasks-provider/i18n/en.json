@@ -1,0 +1,23 @@
+{
+  "CFG": {
+    "CONNECT": "Connect Google Account",
+    "TASK_LISTS": "Task lists to import",
+    "TASK_LISTS_DESCRIPTION": "Open tasks from these lists are offered for import.",
+    "WRITE_TASK_LIST": "List for tasks created in Super Productivity",
+    "WRITE_TASK_LIST_DESCRIPTION": "Used when you create a Google task from Super Productivity."
+  },
+  "DISPLAY": {
+    "TITLE": "Title",
+    "LIST": "List",
+    "DUE": "Due",
+    "STATUS": "Status",
+    "NOTES": "Notes"
+  },
+  "STATUS": {
+    "OPEN": "Open",
+    "COMPLETED": "Completed"
+  },
+  "ERR": {
+    "NOT_CONNECTED": "Not connected. Connect your Google account first."
+  }
+}

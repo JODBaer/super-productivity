@@ -1,0 +1,386 @@
+import type {
+  OAuthFlowConfig,
+  OAuthTokenResult,
+  PluginFieldMapping,
+  PluginHttp,
+  PluginIssue,
+  PluginSearchResult,
+} from '@super-productivity/plugin-api';
+import { asConfig, canConnect, registerIssueProvider, t } from '../../issue-provider-kit';
+
+declare const PluginAPI: {
+  startOAuthFlow(config: OAuthFlowConfig): Promise<OAuthTokenResult>;
+  getOAuthToken(): Promise<string | null>;
+};
+
+const GOOGLE_TASKS_API = 'https://tasks.googleapis.com/tasks/v1';
+const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks';
+
+// The same public OAuth clients as the bundled Google Calendar provider (one
+// Google Cloud project for all Google integrations). The Tasks API and the
+// `tasks` scope must be enabled on that project before this provider can sign in.
+// NOT A SECRET: a "Desktop" OAuth client is a public client (RFC 8252); PKCE and
+// the redirect URI restrictions are the security mechanisms.
+const CLIENT_ID =
+  '637968426975-p6bu3f76b9cbk927k6281lb30bris19o.apps.googleusercontent.com';
+const CLIENT_SECRET = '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';
+const MOBILE_CLIENT_ID =
+  '637968426975-ks6oveqe619324pimp8f7e1uqovfg65b.apps.googleusercontent.com';
+const IOS_CLIENT_ID =
+  '637968426975-ka1muro7mee1go0m7hhog49fm7svr4os.apps.googleusercontent.com';
+
+const STATUS_OPEN = 'needsAction';
+const STATUS_DONE = 'completed';
+const STATE_DELETED = 'deleted';
+const DEFAULT_LIST = '@default';
+const PAGE_SIZE = '100';
+const MAX_PAGES = 10;
+
+// --- Config ---
+
+interface GoogleTasksConfig {
+  taskListIds?: string[];
+  writeTaskListId?: string;
+}
+
+const getReadListIds = (cfg: GoogleTasksConfig): string[] =>
+  cfg.taskListIds?.length ? cfg.taskListIds : [DEFAULT_LIST];
+
+const getWriteListId = (cfg: GoogleTasksConfig): string =>
+  cfg.writeTaskListId || DEFAULT_LIST;
+
+// --- Compound IDs ---
+// A Google task id is only unique within its list, and every request needs the
+// list id. Format: "listId::taskId".
+
+const COMPOUND_SEP = '::';
+
+export const toCompoundId = (listId: string, taskId: string): string =>
+  `${listId}${COMPOUND_SEP}${taskId}`;
+
+export const parseCompoundId = (
+  id: string,
+  fallbackListId: string,
+): { listId: string; taskId: string } => {
+  const sep = id.indexOf(COMPOUND_SEP);
+  if (sep === -1) return { listId: fallbackListId, taskId: id };
+  return { listId: id.slice(0, sep), taskId: id.slice(sep + COMPOUND_SEP.length) };
+};
+
+// --- API types ---
+
+interface GoogleTask {
+  id: string;
+  title?: string;
+  notes?: string;
+  status?: typeof STATUS_OPEN | typeof STATUS_DONE;
+  /** RFC 3339; Google keeps only the date, the time is always 00:00:00Z. */
+  due?: string;
+  updated?: string;
+  parent?: string;
+  deleted?: boolean;
+  hidden?: boolean;
+  webViewLink?: string;
+}
+
+interface GoogleTaskList {
+  id: string;
+  title?: string;
+}
+
+interface GooglePage<T> {
+  items?: T[];
+  nextPageToken?: string;
+}
+
+// --- Helpers ---
+
+const taskListsUrl = `${GOOGLE_TASKS_API}/users/@me/lists`;
+
+const tasksUrl = (listId: string, taskId?: string): string => {
+  const base = `${GOOGLE_TASKS_API}/lists/${encodeURIComponent(listId)}/tasks`;
+  return taskId ? `${base}/${encodeURIComponent(taskId)}` : base;
+};
+
+/** `YYYY-MM-DD` from Google's due timestamp, which carries only a date. */
+export const dueToDay = (due: string | undefined | null): string | undefined =>
+  typeof due === 'string' && /^\d{4}-\d{2}-\d{2}/.test(due)
+    ? due.slice(0, 10)
+    : undefined;
+
+/** Google's due format for a `YYYY-MM-DD` day; null clears the due date. */
+export const dayToDue = (day: string | undefined | null): string | null =>
+  day ? `${day}T00:00:00.000Z` : null;
+
+const fetchAllPages = async <T>(
+  http: PluginHttp,
+  url: string,
+  params: Record<string, string>,
+): Promise<T[]> => {
+  const items: T[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const res = await http.get<GooglePage<T>>(url, {
+      params: { ...params, maxResults: PAGE_SIZE, ...(pageToken ? { pageToken } : {}) },
+    });
+    items.push(...(res.items || []));
+    pageToken = res.nextPageToken;
+    if (!pageToken) break;
+  }
+  return items;
+};
+
+const fetchListTitles = async (http: PluginHttp): Promise<Map<string, string>> => {
+  const lists = await fetchAllPages<GoogleTaskList>(http, taskListsUrl, {});
+  return new Map(lists.map((l) => [l.id, l.title || l.id]));
+};
+
+const mapToSearchResult = (task: GoogleTask, listId: string): PluginSearchResult => ({
+  id: toCompoundId(listId, task.id),
+  title: task.title || '',
+  url: task.webViewLink,
+  status: task.status,
+  description: task.notes,
+  ...(task.parent ? { parentId: toCompoundId(listId, task.parent) } : {}),
+});
+
+/** Open tasks of all configured lists. */
+const fetchOpenTasks = async (
+  http: PluginHttp,
+  cfg: GoogleTasksConfig,
+): Promise<PluginSearchResult[]> => {
+  const listIds = getReadListIds(cfg);
+  const perList = await Promise.all(
+    listIds.map(async (listId) => {
+      const tasks = await fetchAllPages<GoogleTask>(http, tasksUrl(listId), {
+        showCompleted: 'false',
+        showHidden: 'false',
+      });
+      return tasks
+        .filter((task) => !task.deleted && task.status !== STATUS_DONE && !!task.title)
+        .map((task) => mapToSearchResult(task, listId));
+    }),
+  );
+  return perList.flat();
+};
+
+const mapToIssue = (
+  task: GoogleTask,
+  listId: string,
+  listTitle?: string,
+): PluginIssue => {
+  const dueDay = dueToDay(task.due);
+  return {
+    id: toCompoundId(listId, task.id),
+    title: task.title || '',
+    body: task.notes || '',
+    url: task.webViewLink,
+    state: task.deleted ? STATE_DELETED : task.status || STATUS_OPEN,
+    lastUpdated: task.updated ? new Date(task.updated).getTime() : undefined,
+    // Raw fields, read by the field mappings and extractSyncValues.
+    notes: task.notes || '',
+    status: task.status || STATUS_OPEN,
+    due: dueDay,
+    // Display-only fields.
+    listTitle,
+    dueFormatted: dueDay ? new Date(`${dueDay}T00:00:00`).toLocaleDateString() : '',
+    statusLabel: task.status === STATUS_DONE ? t('STATUS.COMPLETED') : t('STATUS.OPEN'),
+  };
+};
+
+const loadTaskLists = async (
+  _config: Record<string, unknown>,
+  http: PluginHttp,
+): Promise<{ label: string; value: string }[]> => {
+  const lists = await fetchAllPages<GoogleTaskList>(http, taskListsUrl, {});
+  return lists.map((l) => ({ label: l.title || l.id, value: l.id }));
+};
+
+// --- Plugin registration ---
+
+registerIssueProvider({
+  configFields: [
+    {
+      key: 'oauth',
+      type: 'oauthButton',
+      label: t('CFG.CONNECT'),
+      oauthConfig: {
+        authUrl: GOOGLE_AUTH_URL,
+        tokenUrl: GOOGLE_TOKEN_URL,
+        clientId: CLIENT_ID,
+        clientSecret: CLIENT_SECRET,
+        mobileClientId: MOBILE_CLIENT_ID,
+        iosClientId: IOS_CLIENT_ID,
+        // No webClientId, like Google Calendar: durable web OAuth would need a
+        // confidential client secret, which browser JS cannot keep.
+        scopes: [TASKS_SCOPE],
+        extraAuthParams: { access_type: 'offline', prompt: 'consent' },
+      },
+    },
+    {
+      key: 'taskListIds',
+      type: 'multiSelect',
+      label: t('CFG.TASK_LISTS'),
+      description: t('CFG.TASK_LISTS_DESCRIPTION'),
+      required: true,
+      options: [{ label: 'My Tasks', value: DEFAULT_LIST }],
+      loadOptions: loadTaskLists,
+    },
+    {
+      key: 'writeTaskListId',
+      type: 'select',
+      label: t('CFG.WRITE_TASK_LIST'),
+      description: t('CFG.WRITE_TASK_LIST_DESCRIPTION'),
+      required: false,
+      options: [{ label: 'My Tasks', value: DEFAULT_LIST }],
+      loadOptions: loadTaskLists,
+    },
+  ],
+
+  async getHeaders(): Promise<Record<string, string>> {
+    const token = await PluginAPI.getOAuthToken();
+    if (!token) {
+      throw new Error(t('ERR.NOT_CONNECTED'));
+    }
+    return { Authorization: `Bearer ${token}` };
+  },
+
+  async searchIssues(
+    searchTerm: string,
+    config: Record<string, unknown>,
+    http: PluginHttp,
+  ): Promise<PluginSearchResult[]> {
+    const tasks = await fetchOpenTasks(http, asConfig<GoogleTasksConfig>(config));
+    const term = searchTerm.trim().toLowerCase();
+    return term ? tasks.filter((task) => task.title.toLowerCase().includes(term)) : tasks;
+  },
+
+  async getById(
+    issueId: string,
+    config: Record<string, unknown>,
+    http: PluginHttp,
+  ): Promise<PluginIssue> {
+    const cfg = asConfig<GoogleTasksConfig>(config);
+    const { listId, taskId } = parseCompoundId(issueId, getWriteListId(cfg));
+    const [task, listTitles] = await Promise.all([
+      http.get<GoogleTask>(tasksUrl(listId, taskId)),
+      // List names are cosmetic; a failed lookup must not fail the refresh.
+      fetchListTitles(http).catch(() => new Map<string, string>()),
+    ]);
+    return mapToIssue(task, listId, listTitles.get(listId));
+  },
+
+  // The web link is returned by the API, not derivable from the ids: '' makes the
+  // host read `url` through getById.
+  getIssueLink(): string {
+    return '';
+  },
+
+  testConnection: (_config, http) =>
+    canConnect(() => http.get(taskListsUrl, { params: { maxResults: '1' } })),
+
+  getNewIssuesForBacklog(
+    config: Record<string, unknown>,
+    http: PluginHttp,
+  ): Promise<PluginSearchResult[]> {
+    return fetchOpenTasks(http, asConfig<GoogleTasksConfig>(config));
+  },
+
+  issueDisplay: [
+    { field: 'title', label: t('DISPLAY.TITLE'), type: 'link', linkField: 'url' },
+    { field: 'listTitle', label: t('DISPLAY.LIST'), type: 'text', hideEmpty: true },
+    { field: 'dueFormatted', label: t('DISPLAY.DUE'), type: 'text', hideEmpty: true },
+    { field: 'statusLabel', label: t('DISPLAY.STATUS'), type: 'text' },
+    { field: 'body', label: t('DISPLAY.NOTES'), type: 'markdown', hideEmpty: true },
+  ],
+
+  fieldMappings: [
+    {
+      taskField: 'isDone',
+      issueField: 'status',
+      defaultDirection: 'both',
+      toIssueValue: (taskValue: unknown): string =>
+        taskValue ? STATUS_DONE : STATUS_OPEN,
+      toTaskValue: (issueValue: unknown): boolean => issueValue === STATUS_DONE,
+    },
+    {
+      taskField: 'title',
+      issueField: 'title',
+      defaultDirection: 'both',
+      toIssueValue: (taskValue: unknown): string => (taskValue as string) ?? '',
+      toTaskValue: (issueValue: unknown): string => (issueValue as string) ?? '',
+    },
+    {
+      taskField: 'notes',
+      issueField: 'notes',
+      defaultDirection: 'both',
+      toIssueValue: (taskValue: unknown): string => (taskValue as string) || '',
+      toTaskValue: (issueValue: unknown): string => (issueValue as string) || '',
+    },
+    {
+      // Google Tasks keeps a due date without a time, so it maps to dueDay only.
+      taskField: 'dueDay',
+      issueField: 'due',
+      defaultDirection: 'both',
+      mutuallyExclusive: ['dueWithTime'],
+      toIssueValue: (taskValue: unknown): string | null => (taskValue as string) || null,
+      toTaskValue: (issueValue: unknown): string | undefined =>
+        (issueValue as string) || undefined,
+    },
+  ] satisfies PluginFieldMapping[],
+
+  extractSyncValues(issue: PluginIssue): Record<string, unknown> {
+    return {
+      title: issue.title || '',
+      notes: (issue.notes as string) || '',
+      status: (issue.status as string) || STATUS_OPEN,
+      due: (issue.due as string) || null,
+    };
+  },
+
+  async updateIssue(
+    id: string,
+    changes: Record<string, unknown>,
+    config: Record<string, unknown>,
+    http: PluginHttp,
+  ): Promise<void> {
+    const cfg = asConfig<GoogleTasksConfig>(config);
+    const { listId, taskId } = parseCompoundId(id, getWriteListId(cfg));
+    const patch: Record<string, unknown> = {};
+    if (changes.title !== undefined) patch.title = changes.title;
+    if (changes.notes !== undefined) patch.notes = changes.notes;
+    if (changes.due !== undefined) patch.due = dayToDue(changes.due as string | null);
+    if (changes.status !== undefined) {
+      const isDone = changes.status === STATUS_DONE;
+      patch.status = isDone ? STATUS_DONE : STATUS_OPEN;
+      // Reopening needs `completed` cleared, or Google keeps the task completed.
+      if (!isDone) patch.completed = null;
+    }
+    if (Object.keys(patch).length > 0) {
+      await http.patch(tasksUrl(listId, taskId), patch);
+    }
+  },
+
+  async createIssue(title: string, config: Record<string, unknown>, http: PluginHttp) {
+    const listId = getWriteListId(asConfig<GoogleTasksConfig>(config));
+    const task = await http.post<GoogleTask>(tasksUrl(listId), { title });
+    return {
+      issueId: toCompoundId(listId, task.id),
+      issueData: mapToIssue(task, listId),
+    };
+  },
+
+  async deleteIssue(
+    id: string,
+    config: Record<string, unknown>,
+    http: PluginHttp,
+  ): Promise<void> {
+    const cfg = asConfig<GoogleTasksConfig>(config);
+    const { listId, taskId } = parseCompoundId(id, getWriteListId(cfg));
+    await http.delete(tasksUrl(listId, taskId));
+  },
+
+  deletedStates: [STATE_DELETED],
+});
