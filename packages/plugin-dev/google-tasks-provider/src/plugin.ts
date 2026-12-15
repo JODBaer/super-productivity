@@ -223,6 +223,21 @@ const loadTaskLists = async (
 registerIssueProvider({
   configFields: [
     {
+      // Bring-your-own Google Cloud OAuth client (desktop app only); the host
+      // applies `oauthOverrides` to oauthConfig. Empty uses the built-in client.
+      key: 'oauthOverrides.clientId',
+      type: 'input',
+      label: t('CFG.CUSTOM_CLIENT_ID'),
+      description: t('CFG.CUSTOM_CLIENT_DESCRIPTION'),
+      advanced: true,
+    },
+    {
+      key: 'oauthOverrides.clientSecret',
+      type: 'password',
+      label: t('CFG.CUSTOM_CLIENT_SECRET'),
+      advanced: true,
+    },
+    {
       key: 'oauth',
       type: 'oauthButton',
       label: t('CFG.CONNECT'),
