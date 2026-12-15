@@ -767,6 +767,81 @@ describe('Google Calendar Plugin', () => {
     });
   });
 
+  describe('timeBlock.logWorkSession', () => {
+    const session = {
+      taskId: 'task-1',
+      title: 'Write report',
+      start: new Date('2026-12-15T09:00:00Z').getTime(),
+      end: new Date('2026-12-15T09:45:00Z').getTime(),
+    };
+    let mockHttp: { get: any; post: any; put: any; patch: any; delete: any };
+
+    beforeEach(() => {
+      mockHttp = {
+        get: vi.fn(),
+        post: vi.fn().mockResolvedValue({}),
+        put: vi.fn(),
+        patch: vi.fn(),
+        delete: vi.fn(),
+      };
+    });
+
+    it('offers the option the host reads', () => {
+      expect(definition.configFields.map((f) => f.key)).toContain('isLogWorkSessions');
+    });
+
+    it('adds an event with the tracked start and end in the chosen calendar', async () => {
+      await definition.timeBlock!.logWorkSession!(
+        session,
+        { workSessionCalendarId: 'work-log', writeCalendarId: 'main' } as any,
+        mockHttp as any,
+      );
+      const [url, body] = mockHttp.post.mock.calls[0];
+      expect(url).toContain('/calendars/work-log/events');
+      expect(body.summary).toBe('Write report');
+      expect(body.start.dateTime).toBe('2026-12-15T09:00:00.000Z');
+      expect(body.end.dateTime).toBe('2026-12-15T09:45:00.000Z');
+      expect(body.id).toMatch(/^[a-v0-9]{5,1024}$/);
+      expect(body.extendedProperties.private.spTaskId).toBe('task-1');
+    });
+
+    it('falls back to the default calendar for new events', async () => {
+      await definition.timeBlock!.logWorkSession!(
+        session,
+        { writeCalendarId: 'main' } as any,
+        mockHttp as any,
+      );
+      expect(mockHttp.post.mock.calls[0][0]).toContain('/calendars/main/events');
+    });
+
+    it('uses one id per session, so a retry does not add a second event', async () => {
+      await definition.timeBlock!.logWorkSession!(session, {} as any, mockHttp as any);
+      await definition.timeBlock!.logWorkSession!(session, {} as any, mockHttp as any);
+      await definition.timeBlock!.logWorkSession!(
+        { ...session, start: session.start + 1000 },
+        {} as any,
+        mockHttp as any,
+      );
+      const ids = mockHttp.post.mock.calls.map((c: any[]) => c[1].id);
+      expect(ids[0]).toBe(ids[1]);
+      expect(ids[2]).not.toBe(ids[0]);
+    });
+
+    it('treats an already written session (409) as done', async () => {
+      mockHttp.post.mockRejectedValue({ status: 409 });
+      await expect(
+        definition.timeBlock!.logWorkSession!(session, {} as any, mockHttp as any),
+      ).resolves.toBeUndefined();
+    });
+
+    it('rethrows other errors so the host retries later', async () => {
+      mockHttp.post.mockRejectedValue({ status: 500 });
+      await expect(
+        definition.timeBlock!.logWorkSession!(session, {} as any, mockHttp as any),
+      ).rejects.toEqual({ status: 500 });
+    });
+  });
+
   describe('timeBlock.deleteEvent', () => {
     const cfg = { timeBlockCalendarId: 'cal-1' };
     let mockHttp: { get: any; post: any; put: any; patch: any; delete: any };
