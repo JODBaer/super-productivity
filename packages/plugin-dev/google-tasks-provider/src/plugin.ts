@@ -112,6 +112,12 @@ export const dueToDay = (due: string | undefined | null): string | undefined =>
     ? due.slice(0, 10)
     : undefined;
 
+/** The device-local `YYYY-MM-DD` day of a timestamp. */
+export const toLocalDay = (ms: number): string => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 /** Google's due format for a `YYYY-MM-DD` day; null clears the due date. */
 export const dayToDue = (day: string | undefined | null): string | null =>
   day ? `${day}T00:00:00.000Z` : null;
@@ -384,7 +390,18 @@ registerIssueProvider({
       toTaskValue: (issueValue: unknown): string => (issueValue as string) || '',
     },
     {
-      // Google Tasks keeps a due date without a time, so it maps to dueDay only.
+      // Google Tasks keeps a due date without a time. A time set here still
+      // moves the Google task to that day; it must not clear its due date.
+      // Listed before dueDay, so this mapping decides `due` when both change.
+      // Pulling never sets a time (the remote has none).
+      taskField: 'dueWithTime',
+      issueField: 'due',
+      defaultDirection: 'both',
+      toIssueValue: (taskValue: unknown): string | null =>
+        typeof taskValue === 'number' ? toLocalDay(taskValue) : null,
+      toTaskValue: (): undefined => undefined,
+    },
+    {
       taskField: 'dueDay',
       issueField: 'due',
       defaultDirection: 'both',
