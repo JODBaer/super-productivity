@@ -11,7 +11,9 @@
     "LIST": "List",
     "DUE": "Due",
     "STATUS": "Status",
-    "NOTES": "Notes"
+    "NOTES": "Notes",
+    "EMAIL": "Email",
+    "OPEN_EMAIL": "Open email"
   },
   "STATUS": {
     "OPEN": "Open",

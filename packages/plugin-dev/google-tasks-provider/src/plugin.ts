@@ -83,6 +83,8 @@ interface GoogleTask {
   deleted?: boolean;
   hidden?: boolean;
   webViewLink?: string;
+  /** Set by Gmail's "Add to Tasks": `type: 'email'` links back to the mail. */
+  links?: { type?: string; description?: string; link?: string }[];
 }
 
 interface GoogleTaskList {
@@ -185,6 +187,7 @@ const mapToIssue = (
   listTitle?: string,
 ): PluginIssue => {
   const dueDay = dueToDay(task.due);
+  const emailLink = task.links?.find((l) => l.type === 'email' && !!l.link);
   return {
     id: toCompoundId(listId, task.id),
     title: task.title || '',
@@ -198,6 +201,10 @@ const mapToIssue = (
     due: dueDay,
     // Display-only fields.
     listTitle,
+    emailUrl: emailLink?.link,
+    emailSubject: emailLink
+      ? emailLink.description || t('DISPLAY.OPEN_EMAIL')
+      : undefined,
     dueFormatted: dueDay ? new Date(`${dueDay}T00:00:00`).toLocaleDateString() : '',
     statusLabel: task.status === STATUS_DONE ? t('STATUS.COMPLETED') : t('STATUS.OPEN'),
   };
@@ -303,6 +310,13 @@ registerIssueProvider({
 
   issueDisplay: [
     { field: 'title', label: t('DISPLAY.TITLE'), type: 'link', linkField: 'url' },
+    {
+      field: 'emailSubject',
+      label: t('DISPLAY.EMAIL'),
+      type: 'link',
+      linkField: 'emailUrl',
+      hideEmpty: true,
+    },
     { field: 'listTitle', label: t('DISPLAY.LIST'), type: 'text', hideEmpty: true },
     { field: 'dueFormatted', label: t('DISPLAY.DUE'), type: 'text', hideEmpty: true },
     { field: 'statusLabel', label: t('DISPLAY.STATUS'), type: 'text' },

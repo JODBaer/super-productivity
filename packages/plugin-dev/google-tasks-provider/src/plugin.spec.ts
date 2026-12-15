@@ -182,6 +182,28 @@ describe('Google Tasks provider', () => {
       });
     });
 
+    it('links back to the mail for tasks created from Gmail', async () => {
+      const http = createHttp();
+      http.get.mockImplementation((url: string) =>
+        url === `${API}/users/@me/lists`
+          ? Promise.resolve({ items: [] })
+          : Promise.resolve({
+              id: 't1',
+              title: 'Reply to offer',
+              links: [
+                {
+                  type: 'email',
+                  description: 'Offer 2027',
+                  link: 'https://mail.google.com/x',
+                },
+              ],
+            }),
+      );
+      const issue = await definition.getById('L1::t1', {}, asHttp(http));
+      expect(issue.emailUrl).toBe('https://mail.google.com/x');
+      expect(issue.emailSubject).toBe('Offer 2027');
+    });
+
     it('reports a deleted task as deleted state', async () => {
       const http = createHttp();
       http.get.mockImplementation((url: string) =>
