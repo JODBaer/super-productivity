@@ -15,6 +15,37 @@ const shot = async (page: Page, testInfo: TestInfo, name: string): Promise<void>
   await testInfo.attach(name, { path: file, contentType: 'image/png' });
 };
 
+/** Turns on the issues panel and adds Google Tasks with both lists, as a user would. */
+const setUpGoogleTasks = async (page: Page, testInfo: TestInfo): Promise<void> => {
+  // A new install hides the issues panel; turn it on like a user would.
+  await page.evaluate(() => (location.hash = '/config'));
+  const issuesPanel = page.getByRole('switch', { name: /Issues panel/ });
+  await issuesPanel.scrollIntoViewIfNeeded();
+  await issuesPanel.click();
+  await expect(issuesPanel).toBeChecked();
+  await page.evaluate(() => (location.hash = '/tag/TODAY/tasks'));
+
+  // Set up the provider like a user: issue panel → "+" tab → Google Tasks.
+  await page.locator('.e2e-toggle-issue-provider-panel').click();
+  await page.locator('issue-panel .mat-mdc-tab').last().click();
+  await page.getByRole('button', { name: 'Google Tasks', exact: true }).click();
+  const dialog = page.locator('dialog-edit-issue-provider');
+  await dialog.locator('mat-select[id*="taskListIds"]').click();
+  await page.getByRole('option', { name: 'My Tasks', exact: true }).click();
+  await page.getByRole('option', { name: 'Work', exact: true }).click();
+  await expect(page.getByRole('option', { name: 'Work', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(dialog.locator('mat-select[id*="taskListIds"]')).toContainText(
+    'My Tasks, Work',
+  );
+  await shot(page, testInfo, '01-setup');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toBeHidden();
+};
+
 test('Google Tasks: import open tasks, keep the mail link, sync done both ways', async ({}, testInfo) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'sp-electron-google-tasks-'));
   const electron = createElectronSession(directory);
@@ -25,33 +56,7 @@ test('Google Tasks: import open tasks, keep the mail link, sync done both ways',
     await installFakeGoogleTasks(page, fake);
     await skipOnboardingAndReload(page, () => seedOAuthToken(page));
 
-    // A new install hides the issues panel; turn it on like a user would.
-    await page.evaluate(() => (location.hash = '/config'));
-    const issuesPanel = page.getByRole('switch', { name: /Issues panel/ });
-    await issuesPanel.scrollIntoViewIfNeeded();
-    await issuesPanel.click();
-    await expect(issuesPanel).toBeChecked();
-    await page.evaluate(() => (location.hash = '/tag/TODAY/tasks'));
-
-    // Set up the provider like a user: issue panel → "+" tab → Google Tasks.
-    await page.locator('.e2e-toggle-issue-provider-panel').click();
-    await page.locator('issue-panel .mat-mdc-tab').last().click();
-    await page.getByRole('button', { name: 'Google Tasks', exact: true }).click();
-    const dialog = page.locator('dialog-edit-issue-provider');
-    await dialog.locator('mat-select[id*="taskListIds"]').click();
-    await page.getByRole('option', { name: 'My Tasks', exact: true }).click();
-    await page.getByRole('option', { name: 'Work', exact: true }).click();
-    await expect(page.getByRole('option', { name: 'Work', exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    await page.keyboard.press('Escape');
-    await expect(dialog.locator('mat-select[id*="taskListIds"]')).toContainText(
-      'My Tasks, Work',
-    );
-    await shot(page, testInfo, '01-setup');
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(dialog).toBeHidden();
+    await setUpGoogleTasks(page, testInfo);
 
     // Open tasks of both lists are offered for import.
     await page.locator('issue-panel .mat-mdc-tab').first().click();
@@ -114,6 +119,53 @@ test('Google Tasks: import open tasks, keep the mail link, sync done both ways',
     // Let the move out of "Completed" finish so the screenshot shows the result.
     await page.waitForTimeout(600);
     await shot(page, testInfo, '05-reopened-from-google');
+  } finally {
+    await electron.dispose();
+  }
+});
+
+test('Google Tasks: a task scheduled at a time keeps its due day in Google', async ({}, testInfo) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'sp-electron-google-tasks-'));
+  const electron = createElectronSession(directory);
+  const fake = createFakeGoogleTasks();
+
+  try {
+    const page = await electron.launch();
+    await installFakeGoogleTasks(page, fake);
+    await skipOnboardingAndReload(page, () => seedOAuthToken(page));
+    await setUpGoogleTasks(page, testInfo);
+
+    await page.locator('issue-panel .mat-mdc-tab').first().click();
+    await page.locator('issue-provider-tab input[name="search"]').fill('weekly');
+    await page
+      .locator('issue-preview-item', { hasText: 'Write the weekly report' })
+      .getByRole('button')
+      .first()
+      .click();
+    await page.locator('.e2e-toggle-issue-provider-panel').click();
+    const row = page.locator('task', { hasText: 'Write the weekly report' }).first();
+    await expect(row).toBeVisible();
+
+    // Google Tasks keeps only a day: a time set in Super Productivity must
+    // still move the Google task to that day, never clear its due date.
+    const taskId = await row.getAttribute('data-task-id');
+    await row.locator('task-title').click();
+    const textarea = page.locator(`task[data-task-id="${taskId}"] textarea`).first();
+    await expect(textarea).toBeVisible();
+    await textarea.fill('Write the weekly report @tomorrow 15:00');
+    await page.keyboard.press('Tab');
+
+    const tomorrow = await page.evaluate(() => {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      return d.toLocaleDateString('en-CA');
+    });
+    await expect
+      .poll(() => fake.patches.filter((p) => p.taskId === 't3').map((p) => p.body.due))
+      .toContain(`${tomorrow}T00:00:00.000Z`);
+    expect(
+      fake.patches.filter((p) => p.taskId === 't3').some((p) => p.body.due === null),
+    ).toBe(false);
   } finally {
     await electron.dispose();
   }
