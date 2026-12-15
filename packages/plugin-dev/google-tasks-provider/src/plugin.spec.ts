@@ -122,9 +122,30 @@ describe('Google Tasks provider', () => {
       expect(results.map((r) => r.id)).toEqual(['L1::t1', 'L1::t4', 'L2::t5']);
       expect(results[1].parentId).toBe('L1::t1');
       expect(results[0].url).toBe('u1');
+      // Adding imports from the search result, so it must carry the synced fields.
+      expect(definition.extractSyncValues!(results[0] as never)).toEqual({
+        title: 'Buy milk',
+        notes: '',
+        status: 'needsAction',
+        due: null,
+      });
       expect(http.get).toHaveBeenCalledWith(`${API}/lists/L1/tasks`, {
         params: { showCompleted: 'false', showHidden: 'false', maxResults: '100' },
       });
+    });
+
+    it('returns the open subtasks of a task', async () => {
+      const http = createHttp();
+      http.get.mockResolvedValue({
+        items: [
+          { id: 't1', title: 'Parent', status: 'needsAction' },
+          { id: 't2', title: 'Child', status: 'needsAction', parent: 't1' },
+          { id: 't3', title: 'Other child', status: 'needsAction', parent: 'x' },
+        ],
+      });
+      const subTasks = await definition.getSubTasks!('L1::t1', {}, asHttp(http));
+      expect(subTasks.map((r) => r.id)).toEqual(['L1::t2']);
+      expect(subTasks[0].parentId).toBe('L1::t1');
     });
 
     it('filters search results by title', async () => {
