@@ -148,12 +148,17 @@ const fetchListTitles = async (http: PluginHttp): Promise<Map<string, string>> =
   return new Map(lists.map((l) => [l.id, l.title || l.id]));
 };
 
+// Adding a task imports from this result (field mappings and the first synced
+// values), so it carries the same raw fields as getById.
 const mapToSearchResult = (task: GoogleTask, listId: string): PluginSearchResult => ({
   id: toCompoundId(listId, task.id),
   title: task.title || '',
   url: task.webViewLink,
-  status: task.status,
+  status: task.status || STATUS_OPEN,
   description: task.notes,
+  notes: task.notes || '',
+  due: dueToDay(task.due),
+  lastUpdated: task.updated ? new Date(task.updated).getTime() : undefined,
   ...(task.parent ? { parentId: toCompoundId(listId, task.parent) } : {}),
 });
 
@@ -321,6 +326,23 @@ registerIssueProvider({
     http: PluginHttp,
   ): Promise<PluginSearchResult[]> {
     return fetchOpenTasks(http, asConfig<GoogleTasksConfig>(config));
+  },
+
+  // Open subtasks come along when their parent task is added.
+  async getSubTasks(
+    issueId: string,
+    config: Record<string, unknown>,
+    http: PluginHttp,
+  ): Promise<PluginSearchResult[]> {
+    const cfg = asConfig<GoogleTasksConfig>(config);
+    const { listId, taskId } = parseCompoundId(issueId, getWriteListId(cfg));
+    const tasks = await fetchAllPages<GoogleTask>(http, tasksUrl(listId), {
+      showCompleted: 'false',
+      showHidden: 'false',
+    });
+    return tasks
+      .filter((task) => task.parent === taskId && !task.deleted && !!task.title)
+      .map((task) => mapToSearchResult(task, listId));
   },
 
   issueDisplay: [
