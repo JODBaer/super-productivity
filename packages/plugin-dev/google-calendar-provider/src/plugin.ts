@@ -6,6 +6,7 @@ import type {
   PluginHttp,
   PluginIssue,
   PluginSearchResult,
+  PluginWorkSession,
 } from '@super-productivity/plugin-api';
 
 declare const PluginAPI: {
@@ -53,6 +54,8 @@ interface GoogleCalendarConfig {
   showDeclinedEvents?: boolean;
   isAutoTimeBlock?: boolean;
   timeBlockCalendarId?: string;
+  isLogWorkSessions?: boolean;
+  workSessionCalendarId?: string;
   // Legacy field — migrated at runtime
   calendarId?: string;
 }
@@ -75,6 +78,9 @@ const getWriteCalendarId = (cfg: GoogleCalendarConfig): string =>
 
 const getTimeBlockCalendarId = (cfg: GoogleCalendarConfig): string =>
   cfg.timeBlockCalendarId || getWriteCalendarId(cfg);
+
+const getWorkSessionCalendarId = (cfg: GoogleCalendarConfig): string =>
+  cfg.workSessionCalendarId || getWriteCalendarId(cfg);
 
 const getReadCalendarIds = (cfg: GoogleCalendarConfig): string[] =>
   cfg.readCalendarIds?.length ? cfg.readCalendarIds : ['primary'];
@@ -186,6 +192,19 @@ const taskIdToGcalEventId = (taskId: string): string =>
   Array.from(new TextEncoder().encode(taskId))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+
+/**
+ * Deterministic event ID for one tracked work session, so a retried write
+ * (offline, app restart) hits the same event instead of adding a second one.
+ * 'v' separates the hex parts; it is in the base32hex charset but never in hex.
+ */
+const workSessionToGcalEventId = (taskId: string, start: number): string =>
+  'sl' +
+  Array.from(new TextEncoder().encode(taskId))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('') +
+  'v' +
+  Math.floor(start).toString(16);
 
 const isHttpStatus = (err: unknown, status: number): boolean =>
   typeof err === 'object' &&
@@ -467,6 +486,24 @@ PluginAPI.registerIssueProvider({
       description: 'Which calendar to create the events in.',
       required: false,
       showIf: 'isAutoTimeBlock',
+      options: [{ label: 'Primary', value: 'primary' }],
+      loadOptions: loadWritableCalendars,
+    },
+    {
+      key: 'isLogWorkSessions',
+      type: 'checkbox' as const,
+      label: 'Add tracked time to Google Calendar',
+      description:
+        'When you stop tracking time on a task or switch tasks, add an event with the actual start and end time. Sessions under a minute are skipped. Only the device that tracked the time adds the event.',
+    },
+    {
+      key: 'workSessionCalendarId',
+      type: 'select' as const,
+      label: 'Calendar for tracked time',
+      description:
+        'Which calendar to add tracked time to. Defaults to the default calendar for new events.',
+      required: false,
+      showIf: 'isLogWorkSessions',
       options: [{ label: 'Primary', value: 'primary' }],
       loadOptions: loadWritableCalendars,
     },
@@ -804,6 +841,30 @@ PluginAPI.registerIssueProvider({
           if (!isHttpStatus(insertErr, 409)) throw insertErr;
           await withRateLimitRetry(patch);
         }
+      }
+    },
+
+    async logWorkSession(
+      session: PluginWorkSession,
+      config: Record<string, unknown>,
+      http: PluginHttp,
+    ): Promise<void> {
+      const cfg = migrateConfig(config);
+      const calendarId = getWorkSessionCalendarId(cfg);
+      const body = {
+        id: workSessionToGcalEventId(session.taskId, session.start),
+        summary: session.title,
+        start: { dateTime: toUTCISO(session.start) },
+        end: { dateTime: toUTCISO(session.end) },
+        // spTaskId keeps the event out of the app's own calendar views
+        // (isSpManagedEvent): the task already shows the tracked time.
+        extendedProperties: { private: { spTaskId: session.taskId, spWorkSession: '1' } },
+      };
+      try {
+        await withRateLimitRetry(() => http.post(eventUrl(calendarId), body));
+      } catch (err: unknown) {
+        // 409: an earlier attempt already wrote this session.
+        if (!isHttpStatus(err, 409)) throw err;
       }
     },
 
