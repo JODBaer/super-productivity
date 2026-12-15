@@ -129,14 +129,20 @@ describe('Google Tasks provider', () => {
 
     it('filters search results by title', async () => {
       const http = createHttp();
-      http.get.mockResolvedValue({
-        items: [
-          { id: 't1', title: 'Buy milk', status: 'needsAction' },
-          { id: 't2', title: 'Call Anna', status: 'needsAction' },
-        ],
-      });
+      http.get.mockImplementation((url: string) =>
+        url === `${API}/users/@me/lists/@default`
+          ? Promise.resolve({ id: 'REAL' })
+          : Promise.resolve({
+              items: [
+                { id: 't1', title: 'Buy milk', status: 'needsAction' },
+                { id: 't2', title: 'Call Anna', status: 'needsAction' },
+              ],
+            }),
+      );
       const results = await definition.searchIssues('anna', {}, asHttp(http));
-      expect(results.map((r) => r.id)).toEqual(['@default::t2']);
+      // The default-list alias resolves to the real id, so a task has one id only.
+      expect(results.map((r) => r.id)).toEqual(['REAL::t2']);
+      expect(http.get).toHaveBeenCalledWith(`${API}/lists/REAL/tasks`, expect.anything());
     });
 
     it('maps a task for display and sync', async () => {
@@ -250,6 +256,17 @@ describe('Google Tasks provider', () => {
       );
       expect(http.post).toHaveBeenCalledWith(`${API}/lists/L2/tasks`, { title: 'Hello' });
       expect(res.issueId).toBe('L2::new');
+    });
+
+    it('creates in the real id of the default list', async () => {
+      const http = createHttp();
+      http.get.mockResolvedValue({ id: 'REAL' });
+      http.post.mockResolvedValue({ id: 'new', title: 'Hello', status: 'needsAction' });
+      const res = await definition.createIssue!('Hello', {}, asHttp(http));
+      expect(http.post).toHaveBeenCalledWith(`${API}/lists/REAL/tasks`, {
+        title: 'Hello',
+      });
+      expect(res.issueId).toBe('REAL::new');
     });
 
     it('deletes by compound id', async () => {

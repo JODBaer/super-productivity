@@ -132,6 +132,15 @@ const fetchAllPages = async <T>(
   return items;
 };
 
+// '@default' is an alias of the user's first list. Ids must use the real list id,
+// or one Google task would get two compound ids (alias and real) and could be
+// imported twice when the real list is also selected.
+// One extra request per poll; not cached, so switching accounts can't keep a stale id.
+const resolveListId = async (http: PluginHttp, listId: string): Promise<string> =>
+  listId === DEFAULT_LIST
+    ? (await http.get<GoogleTaskList>(`${taskListsUrl}/${DEFAULT_LIST}`)).id
+    : listId;
+
 const fetchListTitles = async (http: PluginHttp): Promise<Map<string, string>> => {
   const lists = await fetchAllPages<GoogleTaskList>(http, taskListsUrl, {});
   return new Map(lists.map((l) => [l.id, l.title || l.id]));
@@ -151,7 +160,11 @@ const fetchOpenTasks = async (
   http: PluginHttp,
   cfg: GoogleTasksConfig,
 ): Promise<PluginSearchResult[]> => {
-  const listIds = getReadListIds(cfg);
+  const listIds = [
+    ...new Set(
+      await Promise.all(getReadListIds(cfg).map((id) => resolveListId(http, id))),
+    ),
+  ];
   const perList = await Promise.all(
     listIds.map(async (listId) => {
       const tasks = await fetchAllPages<GoogleTask>(http, tasksUrl(listId), {
@@ -364,7 +377,10 @@ registerIssueProvider({
   },
 
   async createIssue(title: string, config: Record<string, unknown>, http: PluginHttp) {
-    const listId = getWriteListId(asConfig<GoogleTasksConfig>(config));
+    const listId = await resolveListId(
+      http,
+      getWriteListId(asConfig<GoogleTasksConfig>(config)),
+    );
     const task = await http.post<GoogleTask>(tasksUrl(listId), { title });
     return {
       issueId: toCompoundId(listId, task.id),
