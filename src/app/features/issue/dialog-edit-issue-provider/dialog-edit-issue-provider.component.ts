@@ -190,6 +190,11 @@ export class DialogEditIssueProviderComponent {
   fields = this.configFormSection?.items ?? [];
 
   oauthButtons = this._getOAuthButtons();
+  // Plugins with an own-client field (oauthOverrides.clientId) can connect in the
+  // browser with the user's own web client; the hint then points there.
+  readonly hasOwnOAuthClientField = this._pluginRegistry
+    .getConfigFields(this.issueProviderKey)
+    .some((f) => f.key === 'oauthOverrides.clientId');
 
   private _matDialogRef: MatDialogRef<DialogEditIssueProviderComponent> =
     inject(MatDialogRef);

@@ -99,7 +99,12 @@
             </button>
             <span class="error-status">
               <mat-icon class="error-status-icon">info</mat-icon>
-              {{ T.F.ISSUE.DIALOG.OAUTH_UNAVAILABLE_WEB | translate }}
+              {{
+                (hasOwnOAuthClientField
+                  ? T.F.ISSUE.DIALOG.OAUTH_UNAVAILABLE_WEB_OWN_CLIENT
+                  : T.F.ISSUE.DIALOG.OAUTH_UNAVAILABLE_WEB
+                ) | translate
+              }}
             </span>
           } @else if (isOAuthConnected()) {
             <button
