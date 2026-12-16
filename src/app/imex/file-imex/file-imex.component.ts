@@ -51,6 +51,7 @@ import { DIALOG_AUTO_FOCUS_TYPING } from '../../util/dialog-auto-focus';
 const TODOIST_IMPORT_PLUGIN_ID = 'todoist-import';
 const TICKTICK_IMPORT_PLUGIN_ID = 'ticktick-import';
 const MS_TODO_IMPORT_PLUGIN_ID = 'ms-todo-import';
+const KEEP_IMPORT_PLUGIN_ID = 'keep-import';
 
 @Component({
   selector: 'file-imex',
@@ -336,6 +337,13 @@ export class FileImexComponent implements OnInit {
     return this._openImportPlugin(
       MS_TODO_IMPORT_PLUGIN_ID,
       T.FILE_IMEX.S_ERR_MS_TODO_IMPORT_OPEN,
+    );
+  }
+
+  openKeepImport(): Promise<void> {
+    return this._openImportPlugin(
+      KEEP_IMPORT_PLUGIN_ID,
+      T.FILE_IMEX.S_ERR_KEEP_IMPORT_OPEN,
     );
   }
 

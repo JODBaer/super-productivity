@@ -104,6 +104,13 @@ const CUSTOM_TARGETS: readonly SettingsSearchTarget[] = [
     scrollSelector: `.section-${IMEX_FORM.key}`,
     sectionKey: IMEX_FORM.key,
   },
+  {
+    labelKey: T.FILE_IMEX.IMPORT_FROM_KEEP,
+    tabLabelKey: T.PS.TABS.SYNC_BACKUP,
+    tabIndex: SETTINGS_SYNC_BACKUP_TAB_INDEX,
+    scrollSelector: `.section-${IMEX_FORM.key}`,
+    sectionKey: IMEX_FORM.key,
+  },
   // the Microsoft To Do button is hidden on Android/iOS (no sign-in there)
   ...(IS_NATIVE_PLATFORM
     ? []

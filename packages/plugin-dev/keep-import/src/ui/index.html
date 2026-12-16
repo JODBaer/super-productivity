@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Google Keep Import</title>
+    <link
+      rel="icon"
+      href="data:,"
+    />
+    <style>
+      .warn {
+        color: var(--color-warning);
+      }
+      ul {
+        padding-left: var(--s3);
+      }
+      li {
+        margin: var(--s-half) 0;
+      }
+      /* One option or note per line; the kit's checkbox labels are inline */
+      label {
+        display: flex;
+        gap: var(--s-half);
+      }
+      .note {
+        align-items: flex-start;
+        margin: var(--s) 0;
+      }
+      /* display: flex above would otherwise override the hidden attribute */
+      .note[hidden] {
+        display: none;
+      }
+      .note .meta {
+        display: block;
+      }
+      input[type='search'] {
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <main
+      id="app"
+      class="page"
+    ></main>
+    <!-- BUILD:SCRIPT -->
+  </body>
+</html>
