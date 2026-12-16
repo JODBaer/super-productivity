@@ -11,8 +11,9 @@ import { IssueLog } from '../../../core/log';
  * Plugins that expose a clientSecret field should warn users in the field help text and use
  * only credentials documented as non-confidential (installed/native-app style).
  *
- * NOTE: Custom OAuth credentials (clientId / clientSecret / redirectUri) apply only to the
- * desktop loopback flow and are ignored on web and native platforms.
+ * NOTE: a custom redirectUri applies only to the desktop loopback flow. In the web build a
+ * custom clientId (+ clientSecret) is used as the web client; native platforms (which never
+ * call this with isElectron=false and a web origin) keep their platform client.
  */
 export const applyPluginOAuthOverrides = (
   oauthConfig: OAuthFlowConfig,
@@ -27,14 +28,24 @@ export const applyPluginOAuthOverrides = (
   const redirectUri =
     typeof overrides['redirectUri'] === 'string' ? overrides['redirectUri'].trim() : '';
 
-  // Gate custom OAuth credentials to Electron (desktop loopback flow only)
   if (!isElectron) {
-    if (clientId || clientSecret || redirectUri) {
+    if (redirectUri) {
       IssueLog.warn(
-        'Custom OAuth credentials (client id / secret / redirect URI) apply only to the desktop loopback flow and are ignored on this platform.',
+        'A custom OAuth redirect URI applies only to the desktop loopback flow and is ignored on this platform.',
       );
     }
-    return oauthConfig;
+    // Web build: an own "Web application" client (id + secret) makes the plugin
+    // usable in the browser. The secret then lives in the browser and in the synced
+    // plugin config, which is acceptable only for the user's own Google Cloud client.
+    if (!clientId) {
+      return oauthConfig;
+    }
+    return {
+      ...oauthConfig,
+      clientId,
+      webClientId: clientId,
+      clientSecret: clientSecret || undefined,
+    };
   }
 
   return {

@@ -1,9 +1,9 @@
 {
   "CFG": {
     "CONNECT": "Connect Google Account",
-    "CUSTOM_CLIENT_ID": "Own OAuth client ID (desktop only)",
-    "CUSTOM_CLIENT_DESCRIPTION": "Optional. A \"Desktop app\" OAuth client from your own Google Cloud project with the Google Tasks API enabled. Leave empty to use the built-in client.",
-    "CUSTOM_CLIENT_SECRET": "Own OAuth client secret (desktop only)",
+    "CUSTOM_CLIENT_ID": "Own OAuth client ID",
+    "CUSTOM_CLIENT_DESCRIPTION": "Optional on desktop, needed in the browser: an OAuth client from your own Google Cloud project with the Google Tasks API enabled. Desktop: type \"Desktop app\". Browser: type \"Web application\" with this page's address as JavaScript origin and …/assets/oauth-callback.html as redirect URI.",
+    "CUSTOM_CLIENT_SECRET": "Own OAuth client secret",
     "TASK_LISTS": "Task lists to import",
     "TASK_LISTS_DESCRIPTION": "Open tasks from these lists are offered for import.",
     "WRITE_TASK_LIST": "List for tasks created in Super Productivity",

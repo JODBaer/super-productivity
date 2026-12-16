@@ -462,7 +462,12 @@ export class DialogEditIssueProviderComponent {
   }
 
   protected isOAuthUnavailableInWeb(oauthConfig: OAuthFlowConfig): boolean {
-    return !IS_ELECTRON && !IS_NATIVE_PLATFORM && !oauthConfig.webClientId;
+    // An own web client in the advanced settings (oauthOverrides) makes it available.
+    return (
+      !IS_ELECTRON &&
+      !IS_NATIVE_PLATFORM &&
+      !this._withPluginOAuthOverrides(oauthConfig).webClientId
+    );
   }
 
   /**

@@ -424,6 +424,24 @@ const loadWritableCalendars = (
 PluginAPI.registerIssueProvider({
   configFields: [
     {
+      // Own Google Cloud OAuth client: a "Desktop app" client on desktop, a "Web
+      // application" client in the browser. The host applies `oauthOverrides`.
+      key: 'oauthOverrides.clientId',
+      type: 'input' as const,
+      label: 'Own OAuth client ID',
+      description:
+        'Optional on desktop, needed in the browser: an OAuth client from your own Google Cloud project with the Google Calendar API enabled. Desktop: type "Desktop app". Browser: type "Web application" with this page\'s address as JavaScript origin and …/assets/oauth-callback.html as redirect URI.',
+      advanced: true,
+    },
+    {
+      key: 'oauthOverrides.clientSecret',
+      type: 'password' as const,
+      label: 'Own OAuth client secret',
+      description:
+        'Stored in this app and its sync data. Use only a client from your own Google Cloud project.',
+      advanced: true,
+    },
+    {
       key: 'oauth',
       type: 'oauthButton' as const,
       label: 'Connect Google Account',

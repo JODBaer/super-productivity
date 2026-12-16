@@ -48,7 +48,7 @@ describe('applyPluginOAuthOverrides', () => {
     ).toEqual(baseConfig);
   });
 
-  it('returns unchanged config and warns when custom oauth credentials provided on non-electron platform', () => {
+  it('uses an own client id + secret as web client and warns about a redirect URI on non-electron platform', () => {
     const warnSpy = spyOn(IssueLog, 'warn');
     const result = applyPluginOAuthOverrides(
       baseConfig,
@@ -62,10 +62,25 @@ describe('applyPluginOAuthOverrides', () => {
       false,
     );
 
-    expect(result).toEqual(baseConfig);
+    expect(result).toEqual({
+      ...baseConfig,
+      clientId: 'custom-id',
+      webClientId: 'custom-id',
+      clientSecret: 'custom-secret',
+    });
     expect(warnSpy).toHaveBeenCalledWith(
-      'Custom OAuth credentials (client id / secret / redirect URI) apply only to the desktop loopback flow and are ignored on this platform.',
+      'A custom OAuth redirect URI applies only to the desktop loopback flow and is ignored on this platform.',
     );
+  });
+
+  it('does not keep the plugin desktop secret with an own web client id without secret', () => {
+    const result = applyPluginOAuthOverrides(
+      baseConfig,
+      { oauthOverrides: { clientId: 'custom-id' } },
+      false,
+    );
+    expect(result.webClientId).toBe('custom-id');
+    expect(result.clientSecret).toBeUndefined();
   });
 
   it('returns unchanged config without warning when no custom oauth credentials on non-electron platform', () => {

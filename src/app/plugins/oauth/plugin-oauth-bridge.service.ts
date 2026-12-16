@@ -150,7 +150,7 @@ export class PluginOAuthBridgeService {
     config?: OAuthFlowConfig,
     tokenKey?: string,
   ): Promise<boolean> {
-    if (this._isUnavailableInWeb(config)) {
+    if (await this._isUnavailableInWeb(pluginId, config, tokenKey)) {
       await this.clearOAuthToken(pluginId, tokenKey);
       return false;
     }
@@ -166,7 +166,7 @@ export class PluginOAuthBridgeService {
     config?: OAuthFlowConfig,
     tokenKey?: string,
   ): Promise<string | null> {
-    if (this._isUnavailableInWeb(config)) {
+    if (await this._isUnavailableInWeb(pluginId, config, tokenKey)) {
       await this.clearOAuthToken(pluginId, tokenKey);
       return null;
     }
@@ -177,8 +177,35 @@ export class PluginOAuthBridgeService {
     return this._pluginOAuthService.getValidToken(scopedPluginId);
   }
 
-  private _isUnavailableInWeb(config?: OAuthFlowConfig): boolean {
-    return !!config && !IS_ELECTRON && !IS_NATIVE_PLATFORM && !config.webClientId;
+  /**
+   * A plugin without a webClientId is unavailable in the web build, unless the stored
+   * tokens were obtained with the user's own web client (oauthOverrides): their client id
+   * is none of the plugin's declared ones.
+   */
+  private async _isUnavailableInWeb(
+    pluginId: string,
+    config: OAuthFlowConfig | undefined,
+    tokenKey?: string,
+  ): Promise<boolean> {
+    if (!config || IS_ELECTRON || IS_NATIVE_PLATFORM || config.webClientId) {
+      return false;
+    }
+    const scopedPluginId = this._oauthPersistenceKey(pluginId, tokenKey);
+    if (!this._pluginOAuthService.hasTokens(scopedPluginId)) {
+      await this._restoreOAuthTokens(scopedPluginId);
+    }
+    const serialized = this._pluginOAuthService.serializeTokens(scopedPluginId);
+    if (!serialized) {
+      return true;
+    }
+    let storedClientId: unknown;
+    try {
+      storedClientId = (JSON.parse(serialized) as { clientId?: unknown }).clientId;
+    } catch {
+      return true;
+    }
+    const declaredIds = [config.clientId, config.mobileClientId, config.iosClientId];
+    return typeof storedClientId !== 'string' || declaredIds.includes(storedClientId);
   }
 
   private _openOAuthWindow(url: string): void {
