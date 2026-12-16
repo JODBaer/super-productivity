@@ -51,6 +51,24 @@ export const createFakeGoogleTasks = (): {
           ],
         },
         {
+          // A Google Keep reminder: Keep saves reminders as tasks, titled
+          // "note title – note text", with a read-only link back to the note.
+          // Shape checked against a real Keep reminder 2026-12.
+          id: 't4',
+          title: 'Dentist – call before Friday',
+          status: 'needsAction',
+          due: `${new Date().toLocaleDateString('en-CA')}T00:00:00.000Z`,
+          updated: '2026-12-15T10:00:00.000Z',
+          webViewLink: 'https://tasks.google.com/task/t4',
+          links: [
+            {
+              type: 'keep_note',
+              description: '',
+              link: 'https://keep.google.com/u/0/#NOTE/n1',
+            },
+          ],
+        },
+        {
           id: 't2',
           title: 'Check the numbers',
           status: 'needsAction',

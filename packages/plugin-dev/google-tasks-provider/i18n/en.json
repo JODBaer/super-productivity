@@ -16,7 +16,9 @@
     "STATUS": "Status",
     "NOTES": "Notes",
     "EMAIL": "Email",
-    "OPEN_EMAIL": "Open email"
+    "OPEN_EMAIL": "Open email",
+    "KEEP_NOTE": "Keep note",
+    "OPEN_KEEP_NOTE": "Open in Keep"
   },
   "STATUS": {
     "OPEN": "Open",

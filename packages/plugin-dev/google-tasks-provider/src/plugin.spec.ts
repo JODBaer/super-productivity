@@ -225,6 +225,32 @@ describe('Google Tasks provider', () => {
       expect(issue.emailSubject).toBe('Offer 2027');
     });
 
+    it('links back to the Keep note for migrated Keep reminders', async () => {
+      const http = createHttp();
+      http.get.mockImplementation((url: string) =>
+        url === `${API}/users/@me/lists`
+          ? Promise.resolve({ items: [] })
+          : Promise.resolve({
+              id: 't1',
+              title: 'Call the dentist',
+              due: '2026-12-18T00:00:00.000Z',
+              links: [
+                {
+                  type: 'keep_note',
+                  description: '',
+                  link: 'https://keep.google.com/#NOTE/n1',
+                },
+              ],
+            }),
+      );
+      const issue = await definition.getById('L1::t1', {}, asHttp(http));
+      expect(issue.keepNoteUrl).toBe('https://keep.google.com/#NOTE/n1');
+      // Keep sends no description: the link falls back to a fixed label.
+      expect(issue.keepNoteTitle).toBe('DISPLAY.OPEN_KEEP_NOTE');
+      expect(issue.emailUrl).toBeUndefined();
+      expect(issue.due).toBe('2026-12-18');
+    });
+
     it('reports a deleted task as deleted state', async () => {
       const http = createHttp();
       http.get.mockImplementation((url: string) =>

@@ -71,6 +71,12 @@ export const parseCompoundId = (
 
 // --- API types ---
 
+interface GoogleTaskLink {
+  type?: string;
+  description?: string;
+  link?: string;
+}
+
 interface GoogleTask {
   id: string;
   title?: string;
@@ -83,8 +89,12 @@ interface GoogleTask {
   deleted?: boolean;
   hidden?: boolean;
   webViewLink?: string;
-  /** Set by Gmail's "Add to Tasks": `type: 'email'` links back to the mail. */
-  links?: { type?: string; description?: string; link?: string }[];
+  /**
+   * Read-only links to where the task came from: `email` (Gmail's "Add to
+   * Tasks") or `keep_note` (a Google Keep reminder, migrated to Tasks since
+   * Oct 2025).
+   */
+  links?: GoogleTaskLink[];
 }
 
 interface GoogleTaskList {
@@ -198,7 +208,10 @@ const mapToIssue = (
   listTitle?: string,
 ): PluginIssue => {
   const dueDay = dueToDay(task.due);
-  const emailLink = task.links?.find((l) => l.type === 'email' && !!l.link);
+  const findLink = (type: string): GoogleTaskLink | undefined =>
+    task.links?.find((l) => l.type === type && !!l.link);
+  const emailLink = findLink('email');
+  const keepLink = findLink('keep_note');
   return {
     id: toCompoundId(listId, task.id),
     title: task.title || '',
@@ -215,6 +228,10 @@ const mapToIssue = (
     emailUrl: emailLink?.link,
     emailSubject: emailLink
       ? emailLink.description || t('DISPLAY.OPEN_EMAIL')
+      : undefined,
+    keepNoteUrl: keepLink?.link,
+    keepNoteTitle: keepLink
+      ? keepLink.description || t('DISPLAY.OPEN_KEEP_NOTE')
       : undefined,
     dueFormatted: dueDay ? new Date(`${dueDay}T00:00:00`).toLocaleDateString() : '',
     statusLabel: task.status === STATUS_DONE ? t('STATUS.COMPLETED') : t('STATUS.OPEN'),
@@ -358,6 +375,13 @@ registerIssueProvider({
       label: t('DISPLAY.EMAIL'),
       type: 'link',
       linkField: 'emailUrl',
+      hideEmpty: true,
+    },
+    {
+      field: 'keepNoteTitle',
+      label: t('DISPLAY.KEEP_NOTE'),
+      type: 'link',
+      linkField: 'keepNoteUrl',
       hideEmpty: true,
     },
     { field: 'listTitle', label: t('DISPLAY.LIST'), type: 'text', hideEmpty: true },

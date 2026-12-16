@@ -170,3 +170,43 @@ test('Google Tasks: a task scheduled at a time keeps its due day in Google', asy
     await electron.dispose();
   }
 });
+
+test('Google Tasks: a Google Keep reminder comes with its day and a link to the note', async ({}, testInfo) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'sp-electron-google-tasks-keep-'));
+  const electron = createElectronSession(directory);
+  const fake = createFakeGoogleTasks();
+
+  try {
+    const page = await electron.launch();
+    await installFakeGoogleTasks(page, fake);
+    await skipOnboardingAndReload(page, () => seedOAuthToken(page));
+    await setUpGoogleTasks(page, testInfo);
+
+    await page.locator('issue-panel .mat-mdc-tab').first().click();
+    await page.locator('issue-provider-tab input[name="search"]').fill('Dentist');
+    const reminder = page.locator('issue-preview-item', { hasText: 'Dentist' });
+    await expect(reminder).toBeVisible();
+    await reminder.getByRole('button').first().click();
+    await page.locator('.e2e-toggle-issue-provider-panel').click();
+
+    // Due today in Google, so it lands in Today.
+    const task = page
+      .locator('task', { hasText: 'Dentist – call before Friday' })
+      .first();
+    await expect(task).toBeVisible();
+    await expect(async () => {
+      await task.hover();
+      await task.locator('.show-additional-info-btn').first().click({ timeout: 2000 });
+    }).toPass({ timeout: 15000 });
+    await page.locator('task-detail-panel').getByText('Google Tasks').first().click();
+    const keepLink = page.getByRole('link', { name: 'Open in Keep' });
+    await expect(keepLink).toHaveAttribute(
+      'href',
+      'https://keep.google.com/u/0/#NOTE/n1',
+    );
+    await keepLink.scrollIntoViewIfNeeded();
+    await shot(page, testInfo, '09-keep-reminder-link');
+  } finally {
+    await electron.dispose();
+  }
+});
