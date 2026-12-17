@@ -473,6 +473,19 @@ describe('PluginOAuthBridgeService', () => {
     expect(oauthService.getValidToken).not.toHaveBeenCalled();
   });
 
+  it('keeps browser tokens obtained with an own web client (oauthOverrides)', async () => {
+    oauthService.hasTokens.and.returnValue(true);
+    oauthService.serializeTokens.and.returnValue(
+      JSON.stringify({ accessToken: 'a', clientId: 'own-web-client-id' }),
+    );
+    oauthService.getValidToken.and.resolveTo('own-token');
+
+    const token = await service.getOAuthToken('google-calendar', baseConfig);
+
+    expect(token).toBe('own-token');
+    expect(oauthService.clearTokens).not.toHaveBeenCalled();
+  });
+
   describe('with a real PluginOAuthService', () => {
     const scopedKey = 'test-plugin__oauth__account-a';
     const tokenUrl = 'https://oauth2.googleapis.com/token';

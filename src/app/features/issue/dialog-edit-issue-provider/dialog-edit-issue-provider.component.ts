@@ -190,6 +190,11 @@ export class DialogEditIssueProviderComponent {
   fields = this.configFormSection?.items ?? [];
 
   oauthButtons = this._getOAuthButtons();
+  // Plugins with an own-client field (oauthOverrides.clientId) can connect in the
+  // browser with the user's own web client; the hint then points there.
+  readonly hasOwnOAuthClientField = this._pluginRegistry
+    .getConfigFields(this.issueProviderKey)
+    .some((f) => f.key === 'oauthOverrides.clientId');
 
   private _matDialogRef: MatDialogRef<DialogEditIssueProviderComponent> =
     inject(MatDialogRef);
@@ -462,7 +467,12 @@ export class DialogEditIssueProviderComponent {
   }
 
   protected isOAuthUnavailableInWeb(oauthConfig: OAuthFlowConfig): boolean {
-    return !IS_ELECTRON && !IS_NATIVE_PLATFORM && !oauthConfig.webClientId;
+    // An own web client in the advanced settings (oauthOverrides) makes it available.
+    return (
+      !IS_ELECTRON &&
+      !IS_NATIVE_PLATFORM &&
+      !this._withPluginOAuthOverrides(oauthConfig).webClientId
+    );
   }
 
   /**

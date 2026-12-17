@@ -54,10 +54,14 @@ export const resolveEffectiveOAuthConfig = (
         'OAuth: this plugin is not available in the web build. Connect from the desktop or mobile app instead.',
       );
     }
+    // Keep a secret only for a user-supplied web client (applyPluginOAuthOverrides sets
+    // clientId and webClientId to the same own client); a plugin-declared secret belongs
+    // to its desktop client and is never sent with the web client id.
+    const isOwnWebClient = config.clientId === webClientId;
     return {
       ...config,
       clientId: webClientId,
-      clientSecret: undefined,
+      clientSecret: isOwnWebClient ? config.clientSecret : undefined,
       redirectUri: undefined,
     };
   }

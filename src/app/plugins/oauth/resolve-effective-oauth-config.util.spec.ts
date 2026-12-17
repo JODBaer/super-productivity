@@ -62,6 +62,14 @@ describe('resolveEffectiveOAuthConfig', () => {
     expect(result.redirectUri).toBeUndefined();
   });
 
+  it('on web keeps the secret of an own web client (clientId === webClientId)', () => {
+    const own = { ...baseConfig, clientId: 'own-web', webClientId: 'own-web' };
+    const result = resolveEffectiveOAuthConfig(own, platform());
+    expect(result.clientId).toBe('own-web');
+    expect(result.clientSecret).toBe(baseConfig.clientSecret);
+    expect(result.redirectUri).toBeUndefined();
+  });
+
   it('on web throws when the plugin has no web client id', () => {
     const noWebClient = { ...baseConfig, webClientId: undefined };
     expect(() => resolveEffectiveOAuthConfig(noWebClient, platform())).toThrowError(

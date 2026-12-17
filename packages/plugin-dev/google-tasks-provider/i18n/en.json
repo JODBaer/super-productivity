@@ -1,0 +1,30 @@
+{
+  "CFG": {
+    "CONNECT": "Connect Google Account",
+    "CUSTOM_CLIENT_ID": "Own OAuth client ID",
+    "CUSTOM_CLIENT_DESCRIPTION": "Optional on desktop, needed in the browser: an OAuth client from your own Google Cloud project with the Google Tasks API enabled. Desktop: type \"Desktop app\". Browser: type \"Web application\" with this page's address as JavaScript origin and …/assets/oauth-callback.html as redirect URI.",
+    "CUSTOM_CLIENT_SECRET": "Own OAuth client secret",
+    "TASK_LISTS": "Task lists to import",
+    "TASK_LISTS_DESCRIPTION": "Open tasks from these lists are offered for import.",
+    "WRITE_TASK_LIST": "List for tasks created in Super Productivity",
+    "WRITE_TASK_LIST_DESCRIPTION": "Used when you create a Google task from Super Productivity."
+  },
+  "DISPLAY": {
+    "TITLE": "Title",
+    "LIST": "List",
+    "DUE": "Due",
+    "STATUS": "Status",
+    "NOTES": "Notes",
+    "EMAIL": "Email",
+    "OPEN_EMAIL": "Open email",
+    "KEEP_NOTE": "Keep note",
+    "OPEN_KEEP_NOTE": "Open in Keep"
+  },
+  "STATUS": {
+    "OPEN": "Open",
+    "COMPLETED": "Completed"
+  },
+  "ERR": {
+    "NOT_CONNECTED": "Not connected. Connect your Google account first."
+  }
+}
