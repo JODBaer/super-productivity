@@ -22,6 +22,16 @@
       {{ T.FILE_IMEX.IMPORT_FROM_TICKTICK | translate }}
     </button>
 
+    <button
+      (click)="openKeepImport()"
+      color="primary"
+      mat-stroked-button
+      type="button"
+    >
+      <mat-icon>move_to_inbox</mat-icon>
+      {{ T.FILE_IMEX.IMPORT_FROM_KEEP | translate }}
+    </button>
+
     <!-- Microsoft rejects sign-in token requests from the native WebViews (#9546) -->
     @if (!IS_NATIVE_PLATFORM) {
       <button

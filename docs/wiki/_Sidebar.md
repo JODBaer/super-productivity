@@ -24,6 +24,7 @@
 - [[2.20-Import-from-Todoist]]
 - [[2.21-Manage-Plugins]]
 - [[2.22-Import-from-TickTick]]
+- [[2.28-Import-from-Google-Keep]]
 - [[2.27-Import-from-Microsoft-To-Do]]
 - [[2.23-Connect-an-AI-Assistant]]
 - [[2.26-Create-Invoices]]

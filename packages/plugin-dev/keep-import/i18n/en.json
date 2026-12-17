@@ -1,0 +1,67 @@
+{
+  "TITLE": {
+    "IMPORT": "Import from Google Keep",
+    "PREVIEW": "Choose your notes",
+    "IMPORTING": "Importing…",
+    "FINISHED": "Import finished",
+    "INCOMPLETE": "Import incomplete"
+  },
+  "FILE": {
+    "LABEL": "Google Takeout export (.zip) or the .json files from its Keep folder",
+    "INTRO": "Brings the Google Keep notes you pick into a project “Google Keep”: each note becomes a task with its text in the notes, checklists become sub-tasks and labels become tags. The import only adds data — nothing in Super Productivity is changed or removed.",
+    "HELP": "Create the export at takeout.google.com: click “Deselect all”, tick “Keep”, then export. The file is read on this device only; nothing is uploaded.",
+    "REQUIRED": "Please choose your Takeout export first.",
+    "LOADING": "Reading your Keep notes…",
+    "NOT_KEEP": "No Google Keep notes found. Choose the Takeout .zip, or the .json files from its Takeout/Keep folder.",
+    "NO_NOTES": "This export has no notes with text to import."
+  },
+  "ERROR": {
+    "LOAD_FAILED": "Could not read the file: {{error}}",
+    "IMPORT_FAILED": "Import failed: {{error}}. Some notes may already be in “{{project}}”; they are marked there the next time you open this importer."
+  },
+  "BUTTON": {
+    "LOAD_PREVIEW": "Load notes",
+    "IMPORT": "Import selected ({{count}})",
+    "BACK": "Back",
+    "SELECT_SHOWN": "Select all shown",
+    "SELECT_NONE": "Select none"
+  },
+  "PREVIEW": {
+    "INTRO": "Pinned notes are selected. Pick the others you want to keep working with.",
+    "SEARCH": "Search notes and labels",
+    "SHOW_ARCHIVED": "Show archived notes ({{count}})",
+    "SELECTED": "{{selected}} of {{total}} notes selected",
+    "PINNED": "pinned",
+    "ARCHIVED": "archived",
+    "ALREADY_IMPORTED": "already in “{{project}}”",
+    "CHECKLIST": "checklist, {{count}} items",
+    "TARGET_NEW": "The notes go into a new project “{{project}}”.",
+    "TARGET_EXISTING": "The notes are added to your existing project “{{project}}”.",
+    "LOSS_HEADING": "What will not come along",
+    "SELECT_NOTE": "Select at least one note to import."
+  },
+  "LOSS": {
+    "ATTACHMENTS": "Images, drawings and recordings in the selected notes: {{count}} (they stay in Keep and in the export).",
+    "TRASHED": "Notes in Keep's trash skipped: {{count}}.",
+    "EMPTY": "Notes without text skipped (for example only an image): {{count}}.",
+    "NOT_IN_EXPORT": "Colors and reminders are not imported. Keep reminders are in Google Tasks — the Google Tasks integration brings them in."
+  },
+  "IMPORT": {
+    "STARTING": "Starting…",
+    "PHASE_TASKS": "Creating tasks {{current}}/{{total}}",
+    "PHASE_TAGS": "Adding labels as tags {{current}}/{{total}}"
+  },
+  "SUMMARY": {
+    "RESULT": "{{landedTasks}} of {{plannedTasks}} notes and {{landedSubTasks}} of {{plannedSubTasks}} checklist items are now in “{{project}}”.",
+    "SHORTFALL": "Some items did not land; please review.",
+    "UNVERIFIED": "Could not verify the imported counts — the numbers above may show 0 even for tasks that landed.",
+    "CREATED_TAGS": "Created tags: {{tags}}",
+    "SNACK_FINISHED": "Google Keep import finished",
+    "OPEN_PROJECT": "Open “{{title}}”",
+    "UNDO": "The import is additive — to undo it, delete the imported tasks or the project. Your notes in Keep are not changed; you can clean them up there now."
+  },
+  "PARSE": {
+    "UNTITLED_NOTE": "Untitled note",
+    "FOOTER": "From Google Keep, last edited {{date}}"
+  }
+}

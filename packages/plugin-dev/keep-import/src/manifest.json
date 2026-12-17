@@ -1,0 +1,28 @@
+{
+  "id": "keep-import",
+  "manifestVersion": 1,
+  "name": "Google Keep Import",
+  "version": "1.0.0",
+  "minSupVersion": "18.0.0",
+  "description": "One-time import of the Google Keep notes you pick, with checklists and labels, from a Google Takeout export. Additive — your existing Super Productivity data is never touched.",
+  "author": "SuperProductivity",
+  "homepage": "https://github.com/super-productivity/super-productivity",
+  "hooks": [],
+  "permissions": [
+    "getTasks",
+    "getAllProjects",
+    "addProject",
+    "getAllTags",
+    "addTag",
+    "batchUpdateForProject",
+    "updateTask",
+    "showSnack"
+  ],
+  "dataSharing": [],
+  "iFrame": true,
+  "isSkipMenuEntry": true,
+  "i18n": {
+    "languages": ["en"]
+  },
+  "icon": "icon.svg"
+}
