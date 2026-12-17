@@ -79,6 +79,7 @@ import { MobileNotificationEffects } from '../features/mobile/store/mobile-notif
 import { IS_IOS_NATIVE, IS_NATIVE_PLATFORM } from '../util/is-native-platform';
 import { IosBackgroundTrackingEffects } from '../features/ios/store/ios-background-tracking.effects';
 import { CalendarIntegrationEffects } from '../features/calendar-integration/store/calendar-integration.effects';
+import { UpcomingCalendarEventsEffects } from '../features/calendar-integration/store/upcoming-calendar-events.effects';
 import { TimeBlockSyncEffects } from '../features/calendar-integration/time-block/time-block-sync.effects';
 import { WorkSessionLogEffects } from '../features/calendar-integration/time-block/work-session-log.effects';
 import { ElectronEffects } from '../core/electron/electron.effects';
@@ -204,7 +205,7 @@ import { ReducerFailureSnackEffects } from './meta/reducer-failure-snack.effects
       ...(IS_NATIVE_PLATFORM ? [MobileNotificationEffects] : []),
     ]),
     EffectsModule.forFeature([IssueTwoWaySyncEffects]),
-    EffectsModule.forFeature([CalendarIntegrationEffects]),
+    EffectsModule.forFeature([CalendarIntegrationEffects, UpcomingCalendarEventsEffects]),
     EffectsModule.forFeature([TimeBlockSyncEffects]),
     EffectsModule.forFeature([WorkSessionLogEffects]),
     EffectsModule.forFeature([ElectronEffects]),
