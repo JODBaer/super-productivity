@@ -297,6 +297,10 @@
         "EVENT_DELETED": "Event deleted",
         "TIME_BLOCK_ERROR": "Failed to sync time block: {{errTxt}}",
         "WORK_SESSION_ERROR": "Failed to add the tracked time to your calendar. It will be tried again later: {{errTxt}}"
+      },
+      "UPCOMING": {
+        "TXT": "Up next at {{start}} (in {{minutes}} min): <strong>{{title}}</strong>",
+        "TXT_MULTIPLE": "Up next at {{start}} (in {{minutes}} min): <strong>{{title}}</strong>, and {{nrOfOther}} more within the hour"
       }
     },
     "CLIPBOARD_IMAGE": {
