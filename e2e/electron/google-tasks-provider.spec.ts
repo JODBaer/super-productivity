@@ -30,9 +30,6 @@ const setUpGoogleTasks = async (page: Page, testInfo: TestInfo): Promise<void> =
   await page.locator('issue-panel .mat-mdc-tab').last().click();
   await page.getByRole('button', { name: 'Google Tasks', exact: true }).click();
   const dialog = page.locator('dialog-edit-issue-provider');
-  // Each user brings their own Google Cloud "Desktop app" OAuth client.
-  await dialog.getByLabel('OAuth client ID (desktop app)').fill('e2e-client');
-  await dialog.getByLabel('OAuth client secret').fill('e2e-secret');
   await dialog.locator('mat-select[id*="taskListIds"]').click();
   await page.getByRole('option', { name: 'My Tasks', exact: true }).click();
   await page.getByRole('option', { name: 'Work', exact: true }).click();
@@ -44,6 +41,11 @@ const setUpGoogleTasks = async (page: Page, testInfo: TestInfo): Promise<void> =
   await expect(dialog.locator('mat-select[id*="taskListIds"]')).toContainText(
     'My Tasks, Work',
   );
+  // Each user brings their own Google Cloud "Desktop app" OAuth client.
+  const clientId = dialog.getByRole('textbox', { name: /OAuth client ID/ });
+  await clientId.fill('e2e-client');
+  await expect(clientId).toHaveValue('e2e-client');
+  await dialog.getByLabel('OAuth client secret').fill('e2e-secret');
   await shot(page, testInfo, '01-setup');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();
