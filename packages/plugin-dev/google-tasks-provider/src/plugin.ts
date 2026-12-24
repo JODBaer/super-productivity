@@ -18,18 +18,11 @@ const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks';
 
-// The same public OAuth clients as the bundled Google Calendar provider (one
-// Google Cloud project for all Google integrations). The Tasks API and the
-// `tasks` scope must be enabled on that project before this provider can sign in.
-// NOT A SECRET: a "Desktop" OAuth client is a public client (RFC 8252); PKCE and
-// the redirect URI restrictions are the security mechanisms.
-const CLIENT_ID =
-  '637968426975-p6bu3f76b9cbk927k6281lb30bris19o.apps.googleusercontent.com';
-const CLIENT_SECRET = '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';
-const MOBILE_CLIENT_ID =
-  '637968426975-ks6oveqe619324pimp8f7e1uqovfg65b.apps.googleusercontent.com';
-const IOS_CLIENT_ID =
-  '637968426975-ka1muro7mee1go0m7hhog49fm7svr4os.apps.googleusercontent.com';
+// No built-in OAuth client: the shared Super Productivity Google client is kept
+// to the Calendar scopes, so each user brings their own "Desktop app" client
+// from a Google Cloud project with the Tasks API enabled. The host applies
+// `oauthOverrides` to oauthConfig. Desktop only: there is no mobile client, and
+// the web build would need a "Web application" client.
 
 const STATUS_OPEN = 'needsAction';
 const STATUS_DONE = 'completed';
@@ -235,18 +228,18 @@ registerIssueProvider({
   configFields: [
     {
       // Bring-your-own Google Cloud OAuth client (desktop app only); the host
-      // applies `oauthOverrides` to oauthConfig. Empty uses the built-in client.
+      // applies `oauthOverrides` to oauthConfig.
       key: 'oauthOverrides.clientId',
       type: 'input',
       label: t('CFG.CUSTOM_CLIENT_ID'),
       description: t('CFG.CUSTOM_CLIENT_DESCRIPTION'),
-      advanced: true,
+      required: true,
     },
     {
       key: 'oauthOverrides.clientSecret',
       type: 'password',
       label: t('CFG.CUSTOM_CLIENT_SECRET'),
-      advanced: true,
+      required: true,
     },
     {
       key: 'oauth',
@@ -255,10 +248,7 @@ registerIssueProvider({
       oauthConfig: {
         authUrl: GOOGLE_AUTH_URL,
         tokenUrl: GOOGLE_TOKEN_URL,
-        clientId: CLIENT_ID,
-        clientSecret: CLIENT_SECRET,
-        mobileClientId: MOBILE_CLIENT_ID,
-        iosClientId: IOS_CLIENT_ID,
+        clientId: '',
         // No webClientId, like Google Calendar: durable web OAuth would need a
         // confidential client secret, which browser JS cannot keep.
         scopes: [TASKS_SCOPE],
