@@ -18,18 +18,18 @@ const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks';
 
-// The same public OAuth clients as the bundled Google Calendar provider (one
-// Google Cloud project for all Google integrations). The Tasks API and the
-// `tasks` scope must be enabled on that project before this provider can sign in.
+// Shared OAuth client of this fork's own Google Cloud project ("Super
+// Productivity Tasks", Tasks API enabled, consent screen in production), so
+// users can sign in without creating a Google Cloud project themselves. The
+// bundled Google Calendar client can't be reused: its project has no Tasks API.
+// Desktop only: the project has no Android/iOS client, and the web build has no
+// webClientId (durable web OAuth needs a confidential secret). Users can still
+// set their own client under the advanced options.
 // NOT A SECRET: a "Desktop" OAuth client is a public client (RFC 8252); PKCE and
 // the redirect URI restrictions are the security mechanisms.
 const CLIENT_ID =
-  '637968426975-p6bu3f76b9cbk927k6281lb30bris19o.apps.googleusercontent.com';
-const CLIENT_SECRET = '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';
-const MOBILE_CLIENT_ID =
-  '637968426975-ks6oveqe619324pimp8f7e1uqovfg65b.apps.googleusercontent.com';
-const IOS_CLIENT_ID =
-  '637968426975-ka1muro7mee1go0m7hhog49fm7svr4os.apps.googleusercontent.com';
+  '300561357279-3m1439t5b5oro5qb20ouspk4tp0ni2s3.apps.googleusercontent.com';
+const CLIENT_SECRET = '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';
 
 const STATUS_OPEN = 'needsAction';
 const STATUS_DONE = 'completed';
@@ -274,8 +274,6 @@ registerIssueProvider({
         tokenUrl: GOOGLE_TOKEN_URL,
         clientId: CLIENT_ID,
         clientSecret: CLIENT_SECRET,
-        mobileClientId: MOBILE_CLIENT_ID,
-        iosClientId: IOS_CLIENT_ID,
         // No webClientId, like Google Calendar: durable web OAuth would need a
         // confidential client secret, which browser JS cannot keep.
         scopes: [TASKS_SCOPE],
